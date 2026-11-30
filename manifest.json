@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "SlopBlocker",
+  "version": "1.0.0",
+  "description": "Hard-block the site you're on for a set time. No undo.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SlopBlocker"
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "permissions": ["declarativeNetRequest", "storage", "alarms", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "web_accessible_resources": [
+    { "resources": ["locked.html"], "matches": ["<all_urls>"] }
+  ]
+}
