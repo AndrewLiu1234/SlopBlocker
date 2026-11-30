@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SlopBlocker</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1 id="heading">Block <span id="domain"></span> for:</h1>
+  <form id="form">
+    <div class="fields">
+      <label>Hours<input id="hours" type="number" min="0" step="1" placeholder="0" inputmode="numeric"></label>
+      <label>Minutes<input id="minutes" type="number" min="0" step="1" placeholder="0" inputmode="numeric"></label>
+      <label>Seconds<input id="seconds" type="number" min="0" step="1" placeholder="0" inputmode="numeric"></label>
+    </div>
+    <button id="block" type="submit" disabled>BLOCK NOW</button>
+  </form>
+  <p id="message" class="message" hidden></p>
+  <script type="module" src="src/popup.js"></script>
+</body>
+</html>
