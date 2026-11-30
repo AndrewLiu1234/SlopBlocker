@@ -1,5 +1,5 @@
 // Service worker: the only place block state changes.
-import { startBlock, endBlock, syncBlocks, domainFromAlarm } from './blocks.js';
+import { startBlock, syncBlocks, handleAlarm } from './blocks.js';
 import { getBaseDomain } from './domain.js';
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
@@ -18,11 +18,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   return true; // reply asynchronously
 });
 
-chrome.alarms.onAlarm.addListener(async (alarm) => {
-  const domain = domainFromAlarm(alarm.name);
-  if (domain) await endBlock(chrome, domain);
-  await syncBlocks(chrome, Date.now());
-});
+chrome.alarms.onAlarm.addListener((alarm) => handleAlarm(chrome, alarm.name, Date.now()));
 
 chrome.runtime.onStartup.addListener(() => syncBlocks(chrome, Date.now()));
 chrome.runtime.onInstalled.addListener(() => syncBlocks(chrome, Date.now()));

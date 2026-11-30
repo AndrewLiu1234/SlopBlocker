@@ -108,3 +108,9 @@ export function syncBlocks(api, now) {
     }
   });
 }
+
+/** Alarm handler: only ends blocks whose time has really passed, so a just-extended block survives a late alarm. */
+export function handleAlarm(api, name, now) {
+  if (!domainFromAlarm(name)) return Promise.resolve();
+  return syncBlocks(api, now);
+}
