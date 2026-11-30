@@ -7,3 +7,6 @@ tests/
 package.json
 TODO.md
 .superpowers/
+dist/
+scripts/
+store/

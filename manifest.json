@@ -3,6 +3,7 @@
   "name": "SlopBlocker",
   "version": "1.0.0",
   "description": "Hard-block the site you're on for a set time. No undo.",
+  "minimum_chrome_version": "116",
   "action": {
     "default_popup": "popup.html",
     "default_title": "SlopBlocker",
