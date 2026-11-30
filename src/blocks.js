@@ -27,13 +27,15 @@ async function readState(api) {
   return { blocks, nextRuleId };
 }
 
-function rulesFor(domain, [redirectId, blockId]) {
+function rulesFor(api, domain, [redirectId, blockId]) {
+  // '\\0' is the whole original URL; it goes after '#' so the BLOCKED page can return to it exactly.
+  const lockedPage = api.runtime.getURL('locked.html') + '?d=' + encodeURIComponent(domain) + '#\\0';
   return [
     {
       id: redirectId,
       priority: 1,
-      action: { type: 'redirect', redirect: { extensionPath: '/locked.html?d=' + encodeURIComponent(domain) } },
-      condition: { requestDomains: [domain], resourceTypes: ['main_frame'] },
+      action: { type: 'redirect', redirect: { regexSubstitution: lockedPage } },
+      condition: { regexFilter: '^.*$', requestDomains: [domain], resourceTypes: ['main_frame'] },
     },
     {
       id: blockId,
@@ -77,7 +79,7 @@ function applyBlock(api, domain, durationMs, computeEnd) {
     await api.storage.local.set({ blocks: state.blocks, nextRuleId: state.nextRuleId });
     await api.declarativeNetRequest.updateDynamicRules({
       removeRuleIds: ruleIds,
-      addRules: rulesFor(domain, ruleIds),
+      addRules: rulesFor(api, domain, ruleIds),
     });
     await api.alarms.create(alarmName(domain), { when: endTime });
     return { endTime };
@@ -108,7 +110,7 @@ export function syncBlocks(api, now) {
     }
     await api.storage.local.set({ blocks });
 
-    const wanted = Object.entries(blocks).flatMap(([d, e]) => rulesFor(d, e.ruleIds));
+    const wanted = Object.entries(blocks).flatMap(([d, e]) => rulesFor(api, d, e.ruleIds));
     const current = await api.declarativeNetRequest.getDynamicRules();
     await api.declarativeNetRequest.updateDynamicRules({
       removeRuleIds: current.map((r) => r.id),
