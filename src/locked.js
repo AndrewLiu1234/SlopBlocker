@@ -4,8 +4,7 @@ import { formatRemaining } from './duration.js';
 
 const domain = new URLSearchParams(location.search).get('d') || '';
 const $ = (id) => document.getElementById(id);
-$('domain').textContent = domain || 'This site';
-document.title = `${domain} is locked`;
+document.title = domain ? `BLOCKED: ${domain}` : 'BLOCKED';
 
 let endTime = 0;
 let leaving = false;
@@ -13,8 +12,6 @@ let leaving = false;
 async function load() {
   const block = domain ? await getBlock(chrome, domain) : null;
   endTime = block?.endTime ?? 0;
-  $('until').textContent = new Date(endTime || Date.now())
-    .toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   tick();
 }
 
