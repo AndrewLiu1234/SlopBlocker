@@ -20,9 +20,9 @@ async function main() {
   const lockedPage = chrome.runtime.getURL('locked.html');
 
   if (url.startsWith(lockedPage)) {
-    const domain = new URL(url).searchParams.get('d') || '';
-    const block = await getBlock(chrome, domain);
-    showOnly(`${domain} is locked — ${formatRemaining((block?.endTime ?? 0) - Date.now())} left`);
+    const domain = getBaseDomain(new URL(url).searchParams.get('d') || '');
+    if (!domain) { showOnly("This page can't be blocked."); return; }
+    await setUp(tab, domain, 'addTime');
     return;
   }
   if (!isBlockableUrl(url)) {
@@ -30,8 +30,27 @@ async function main() {
     return;
   }
 
-  const domain = getBaseDomain(new URL(url).hostname);
+  await setUp(tab, getBaseDomain(new URL(url).hostname), 'block');
+}
+
+// mode 'block': "Block <domain> for:" + BLOCK NOW (then reload the tab so the lock shows).
+// mode 'addTime': "<domain> is locked — H:MM:SS left" + "Add time:" + ADD TIME.
+async function setUp(tab, domain, mode) {
   $('domain').textContent = domain;
+  if (mode === 'addTime') {
+    $('heading').innerHTML = '';
+    $('heading').append(Object.assign(document.createElement('span'), { id: 'domain', textContent: domain }),
+      ' is locked — ', Object.assign(document.createElement('span'), { id: 'left' }), ' left');
+    $('sub').hidden = false;
+    $('block').textContent = 'ADD TIME';
+    const refresh = async () => {
+      const block = await getBlock(chrome, domain);
+      $('left').textContent = formatRemaining((block?.endTime ?? 0) - Date.now());
+    };
+    await refresh();
+    setInterval(refresh, 1000);
+  }
+
   const update = () => { $('block').disabled = readDuration() === 0; };
   fields.forEach((f) => $(f).addEventListener('input', update));
   $('hours').focus();
@@ -41,9 +60,9 @@ async function main() {
     const durationMs = readDuration();
     if (durationMs === 0) return;
     $('block').disabled = true;
-    const res = await chrome.runtime.sendMessage({ type: 'block', domain, durationMs });
+    const res = await chrome.runtime.sendMessage({ type: mode, domain, durationMs });
     if (res?.ok) {
-      await chrome.tabs.reload(tab.id);
+      if (mode === 'block') await chrome.tabs.reload(tab.id);
       window.close();
     } else {
       $('message').hidden = false;

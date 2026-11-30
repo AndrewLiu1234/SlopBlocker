@@ -1,5 +1,5 @@
 // Service worker: the only place block state changes.
-import { startBlock, syncBlocks, handleAlarm } from './blocks.js';
+import { startBlock, addTime, syncBlocks, handleAlarm } from './blocks.js';
 import { getBaseDomain } from './domain.js';
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
@@ -7,6 +7,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg?.type === 'block') {
       const domain = getBaseDomain(msg.domain);
       const { endTime } = await startBlock(chrome, domain, Number(msg.durationMs), Date.now());
+      return { ok: true, endTime };
+    }
+    if (msg?.type === 'addTime') {
+      const domain = getBaseDomain(msg.domain);
+      const { endTime } = await addTime(chrome, domain, Number(msg.durationMs), Date.now());
       return { ok: true, endTime };
     }
     if (msg?.type === 'sync') {

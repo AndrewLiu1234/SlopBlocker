@@ -51,12 +51,23 @@ export async function getBlock(api, domain) {
 
 /** Blocks `domain` until at least now + durationMs. Never shortens an existing block. */
 export function startBlock(api, domain, durationMs, now) {
+  return applyBlock(api, domain, durationMs, (existing) =>
+    Math.max(existing?.endTime ?? 0, now + durationMs));
+}
+
+/** Adds durationMs on top of the time left. If the block already ran out, starts a new one from now. */
+export function addTime(api, domain, durationMs, now) {
+  return applyBlock(api, domain, durationMs, (existing) =>
+    (existing && existing.endTime > now ? existing.endTime : now) + durationMs);
+}
+
+function applyBlock(api, domain, durationMs, computeEnd) {
   return serial(async () => {
     if (!domain) throw new Error('No site to block.');
     if (!(durationMs > 0)) throw new Error('Set a time greater than 0.');
     const state = await readState(api);
     const existing = state.blocks[domain];
-    const endTime = Math.max(existing?.endTime ?? 0, now + durationMs);
+    const endTime = computeEnd(existing);
     let ruleIds = existing?.ruleIds;
     if (!ruleIds) {
       ruleIds = [state.nextRuleId, state.nextRuleId + 1];
