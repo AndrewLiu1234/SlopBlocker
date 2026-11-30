@@ -1,0 +1,110 @@
+// Block bookkeeping. `api` is chrome-shaped: the real `chrome` in the extension, a fake in tests.
+//
+// storage.local:
+//   blocks:     { [domain]: { endTime, ruleIds: [redirectId, blockId] } }
+//   nextRuleId: integer, starts at 1
+
+const SUBRESOURCE_TYPES = [
+  'sub_frame', 'xmlhttprequest', 'script', 'stylesheet', 'image', 'media',
+  'font', 'websocket', 'object', 'ping', 'other',
+];
+const ALARM_PREFIX = 'unblock:';
+
+export const alarmName = (domain) => ALARM_PREFIX + domain;
+export const domainFromAlarm = (name) =>
+  typeof name === 'string' && name.startsWith(ALARM_PREFIX) ? name.slice(ALARM_PREFIX.length) : null;
+
+// Serialise every change so two quick BLOCK NOW clicks can't hand out the same rule ids.
+let queue = Promise.resolve();
+function serial(fn) {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => {});
+  return run;
+}
+
+async function readState(api) {
+  const { blocks = {}, nextRuleId = 1 } = await api.storage.local.get(['blocks', 'nextRuleId']);
+  return { blocks, nextRuleId };
+}
+
+function rulesFor(domain, [redirectId, blockId]) {
+  return [
+    {
+      id: redirectId,
+      priority: 1,
+      action: { type: 'redirect', redirect: { extensionPath: '/locked.html?d=' + encodeURIComponent(domain) } },
+      condition: { requestDomains: [domain], resourceTypes: ['main_frame'] },
+    },
+    {
+      id: blockId,
+      priority: 1,
+      action: { type: 'block' },
+      condition: { requestDomains: [domain], resourceTypes: SUBRESOURCE_TYPES },
+    },
+  ];
+}
+
+export async function getBlock(api, domain) {
+  const { blocks } = await readState(api);
+  return blocks[domain] ?? null;
+}
+
+/** Blocks `domain` until at least now + durationMs. Never shortens an existing block. */
+export function startBlock(api, domain, durationMs, now) {
+  return serial(async () => {
+    if (!domain) throw new Error('No site to block.');
+    if (!(durationMs > 0)) throw new Error('Set a time greater than 0.');
+    const state = await readState(api);
+    const existing = state.blocks[domain];
+    const endTime = Math.max(existing?.endTime ?? 0, now + durationMs);
+    let ruleIds = existing?.ruleIds;
+    if (!ruleIds) {
+      ruleIds = [state.nextRuleId, state.nextRuleId + 1];
+      state.nextRuleId += 2;
+    }
+    state.blocks[domain] = { endTime, ruleIds };
+    await api.storage.local.set({ blocks: state.blocks, nextRuleId: state.nextRuleId });
+    await api.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: ruleIds,
+      addRules: rulesFor(domain, ruleIds),
+    });
+    await api.alarms.create(alarmName(domain), { when: endTime });
+    return { endTime };
+  });
+}
+
+async function removeBlock(api, blocks, domain) {
+  const entry = blocks[domain];
+  if (entry) await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: entry.ruleIds });
+  delete blocks[domain];
+  await api.alarms.clear(alarmName(domain));
+}
+
+export function endBlock(api, domain) {
+  return serial(async () => {
+    const { blocks } = await readState(api);
+    await removeBlock(api, blocks, domain);
+    await api.storage.local.set({ blocks });
+  });
+}
+
+/** Ends expired blocks; makes sure active ones have their rules and alarm. Safe to call any time. */
+export function syncBlocks(api, now) {
+  return serial(async () => {
+    const { blocks } = await readState(api);
+    for (const [domain, entry] of Object.entries(blocks)) {
+      if (entry.endTime <= now) await removeBlock(api, blocks, domain);
+    }
+    await api.storage.local.set({ blocks });
+
+    const wanted = Object.entries(blocks).flatMap(([d, e]) => rulesFor(d, e.ruleIds));
+    const current = await api.declarativeNetRequest.getDynamicRules();
+    await api.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: current.map((r) => r.id),
+      addRules: wanted,
+    });
+    for (const [domain, entry] of Object.entries(blocks)) {
+      await api.alarms.create(alarmName(domain), { when: entry.endTime });
+    }
+  });
+}
