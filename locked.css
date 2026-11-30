@@ -1,7 +1,7 @@
 /* Comic Neue (SIL Open Font License, fonts/OFL.txt) ships with the extension as a stand-in
    for Comic Sans on computers that don't have it, e.g. Chromebooks and Linux. */
-@font-face { font-family: "SlopBlocker Comic"; src: url("fonts/ComicNeue-Regular.ttf") format("truetype"); font-weight: 400; }
-@font-face { font-family: "SlopBlocker Comic"; src: url("fonts/ComicNeue-Bold.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "Lock in blocker Comic"; src: url("fonts/ComicNeue-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Lock in blocker Comic"; src: url("fonts/ComicNeue-Bold.ttf") format("truetype"); font-weight: 700; }
 :root { --ink: #111; --halo: #fff; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -10,7 +10,7 @@ body {
   background: #fff url("images/blocked-bg.jpg") no-repeat center 35% / cover;
   min-height: 100vh;
   color: var(--ink);
-  font-family: "Comic Sans MS", "Comic Sans", "SlopBlocker Comic", cursive;
+  font-family: "Comic Sans MS", "Comic Sans", "Lock in blocker Comic", cursive;
   display: flex; justify-content: center; align-items: flex-start;
   padding: 24px 16px; text-align: center;
 }
