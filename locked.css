@@ -14,6 +14,6 @@ main {
   /* White halo keeps the text readable wherever it overlaps the photo. */
   text-shadow: 0 0 6px var(--halo), 0 0 12px var(--halo), 0 0 18px var(--halo);
 }
-h1 { font-size: 50px; font-weight: 700; margin: 0; letter-spacing: .04em; }
+h1 { font-size: 200px; font-weight: 700; margin: 0; letter-spacing: .04em; }
 .subtitle { font-size: 24px; margin: 4px 0 8px; }
-.countdown { font-size: clamp(56px, 12vw, 120px); font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+.countdown { font-size: clamp(112px, 24vw, 240px); font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
