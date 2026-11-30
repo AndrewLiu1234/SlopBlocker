@@ -1,2 +1,9 @@
 .DS_Store
 node_modules/
+
+# local-only (not published)
+docs/
+tests/
+package.json
+TODO.md
+.superpowers/

@@ -14,8 +14,5 @@ Click the SlopBlocker icon on any site, set hours / minutes / seconds (blank = 0
 
 ## Known limits
 
-Turning the extension off in `chrome://extensions`, incognito windows, other browsers, and changing the computer's clock all get around a block. See `TODO.md` for planned hardening.
+Turning the extension off in `chrome://extensions`, incognito windows, other browsers, and changing the computer's clock all get around a block.
 
-## Development
-
-`npm test` runs the unit tests (Node 20+, no dependencies).
