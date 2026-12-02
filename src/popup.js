@@ -3,6 +3,7 @@ import { getBaseDomain, isBlockableUrl } from './domain.js';
 import { parseDuration, formatRemaining } from './duration.js';
 import { getBlock } from './blocks.js';
 import { incognitoSettingsUrl, shouldShowIncognitoNote } from './incognito.js';
+import { SHORTS_KEY, canBlockShorts, keyLabel, keyMatchesUrl, normalizeKey } from './target.js';
 
 const $ = (id) => document.getElementById(id);
 const fields = ['hours', 'minutes', 'seconds'];
@@ -21,7 +22,7 @@ async function main() {
   const lockedPage = chrome.runtime.getURL('locked.html');
 
   if (url.startsWith(lockedPage)) {
-    const domain = getBaseDomain(new URL(url).searchParams.get('d') || '');
+    const domain = normalizeKey(new URL(url).searchParams.get('d') || '');
     if (!domain) { showOnly("This page can't be blocked."); return; }
     await setUp(tab, domain, 'addTime');
     return;
@@ -36,11 +37,15 @@ async function main() {
 
 // mode 'block': "Block <domain> for:" + BLOCK NOW (then reload the tab so the lock shows).
 // mode 'addTime': "<domain> is locked — H:MM:SS left" + "Add time:" + ADD TIME.
+// `domain` is a block key: a site, or SHORTS_KEY on a blocked Short.
 async function setUp(tab, domain, mode) {
   $('domain').textContent = domain;
+  // BLOCK SHORTS ONLY: on any YouTube page (not on the BLOCKED page).
+  const shortsButton = mode === 'block' && canBlockShorts(tab.url) ? $('shorts') : null;
+  if (shortsButton) shortsButton.hidden = false;
   if (mode === 'addTime') {
     $('heading').innerHTML = '';
-    $('heading').append(Object.assign(document.createElement('span'), { id: 'domain', textContent: domain }),
+    $('heading').append(Object.assign(document.createElement('span'), { id: 'domain', textContent: keyLabel(domain) }),
       ' is locked — ', Object.assign(document.createElement('span'), { id: 'left' }), ' left');
     $('sub').hidden = false;
     $('block').textContent = 'ADD TIME';
@@ -54,7 +59,11 @@ async function setUp(tab, domain, mode) {
 
   showIncognitoNote().catch(() => {}); // don't hold up the form
 
-  const update = () => { $('block').disabled = readDuration() === 0; };
+  const update = () => {
+    const empty = readDuration() === 0;
+    $('block').disabled = empty;
+    if (shortsButton) shortsButton.disabled = empty;
+  };
   fields.forEach((f) => $(f).addEventListener('input', update));
   $('hours').focus();
 
@@ -62,11 +71,14 @@ async function setUp(tab, domain, mode) {
     e.preventDefault();
     const durationMs = readDuration();
     if (durationMs === 0) return;
+    const key = shortsButton && e.submitter === shortsButton ? SHORTS_KEY : domain;
     $('block').disabled = true;
+    if (shortsButton) shortsButton.disabled = true;
     const tabInfo = { id: tab.id, title: tab.title, url: tab.url, incognito: tab.incognito };
-    const res = await chrome.runtime.sendMessage({ type: mode, domain, durationMs, tab: mode === 'block' ? tabInfo : undefined });
+    const res = await chrome.runtime.sendMessage({ type: mode, domain: key, durationMs, tab: mode === 'block' ? tabInfo : undefined });
     if (res?.ok) {
-      if (mode === 'block') await chrome.tabs.reload(tab.id);
+      // Reload only if this page is now blocked (BLOCK SHORTS ONLY on the home page leaves you there).
+      if (mode === 'block' && keyMatchesUrl(key, tab.url)) await chrome.tabs.reload(tab.id);
       window.close();
     } else {
       $('message').hidden = false;

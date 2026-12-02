@@ -1,18 +1,19 @@
 // Service worker: the only place block state changes.
 import { startBlock, addTime, syncBlocks, handleAlarm } from './blocks.js';
 import { getBaseDomain, isBlockableUrl } from './domain.js';
+import { normalizeKey } from './target.js';
 import { findBlockedDomain, planReopen, lockedPageUrl, rememberTitle, isPrivateTab } from './tabcheck.js';
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   (async () => {
     if (msg?.type === 'block') {
       if (msg.tab) await rememberTab(msg.tab);
-      const domain = getBaseDomain(msg.domain);
+      const domain = normalizeKey(msg.domain); // a site or the YouTube Shorts key
       const { endTime } = await startBlock(chrome, domain, Number(msg.durationMs), Date.now());
       return { ok: true, endTime };
     }
     if (msg?.type === 'addTime') {
-      const domain = getBaseDomain(msg.domain);
+      const domain = normalizeKey(msg.domain); // a site or the YouTube Shorts key
       const { endTime } = await addTime(chrome, domain, Number(msg.durationMs), Date.now());
       return { ok: true, endTime };
     }
