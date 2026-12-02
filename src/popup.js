@@ -2,6 +2,7 @@
 import { getBaseDomain, isBlockableUrl } from './domain.js';
 import { parseDuration, formatRemaining } from './duration.js';
 import { getBlock } from './blocks.js';
+import { incognitoSettingsUrl, shouldShowIncognitoNote } from './incognito.js';
 
 const $ = (id) => document.getElementById(id);
 const fields = ['hours', 'minutes', 'seconds'];
@@ -51,6 +52,8 @@ async function setUp(tab, domain, mode) {
     setInterval(refresh, 1000);
   }
 
+  showIncognitoNote().catch(() => {}); // don't hold up the form
+
   const update = () => { $('block').disabled = readDuration() === 0; };
   fields.forEach((f) => $(f).addEventListener('input', update));
   $('hours').focus();
@@ -70,6 +73,20 @@ async function setUp(tab, domain, mode) {
       $('message').textContent = res?.error ?? 'Something went wrong.';
       update();
     }
+  });
+}
+
+// Under the button while "Allow in Incognito" is off; gone once it's on (checked every time the popup opens).
+async function showIncognitoNote() {
+  let allowed;
+  try { allowed = await chrome.extension.isAllowedIncognitoAccess(); } catch {}
+  if (!shouldShowIncognitoNote(allowed)) return;
+  const note = $('incognito-note');
+  note.hidden = false;
+  note.addEventListener('click', async (e) => {
+    e.preventDefault();
+    await chrome.tabs.create({ url: incognitoSettingsUrl(chrome.runtime.id) });
+    window.close();
   });
 }
 
