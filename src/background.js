@@ -27,6 +27,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 
 chrome.alarms.onAlarm.addListener((alarm) => handleAlarm(chrome, alarm.name, Date.now()));
 
+// Incognito runs in split mode: a second copy of this worker shares the block list but maybe not
+// its alarms or rules. Whenever the list changes (from either copy), make sure this copy has the
+// rules and an end-time alarm for every active block. syncBlocks only writes when something
+// expired, so this settles after at most one extra pass.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.blocks) syncBlocks(chrome, Date.now()).catch(() => {});
+});
+
 chrome.runtime.onStartup.addListener(async () => {
   await syncBlocks(chrome, Date.now());
   await forgetMissingLockedTabs(); // after a browser restart old tab ids mean nothing

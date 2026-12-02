@@ -102,21 +102,38 @@ export function endBlock(api, domain) {
 }
 
 /** Ends expired blocks; makes sure active ones have their rules and alarm. Safe to call any time. */
+//
+// With incognito in split mode a second service worker shares storage and rules but not this file's
+// queue, so this never writes back a stale copy: it reads the rules first, then re-reads `blocks`
+// (a block is always stored before its rules are added), only adds/removes what differs, and only
+// writes `blocks` when something actually expired.
 export function syncBlocks(api, now) {
   return serial(async () => {
-    const { blocks } = await readState(api);
-    for (const [domain, entry] of Object.entries(blocks)) {
-      if (entry.endTime <= now) await removeBlock(api, blocks, domain);
-    }
-    await api.storage.local.set({ blocks });
-
-    const wanted = Object.entries(blocks).flatMap(([d, e]) => rulesFor(api, d, e.ruleIds));
     const current = await api.declarativeNetRequest.getDynamicRules();
-    await api.declarativeNetRequest.updateDynamicRules({
-      removeRuleIds: current.map((r) => r.id),
-      addRules: wanted,
-    });
-    for (const [domain, entry] of Object.entries(blocks)) {
+    const { blocks } = await readState(api);
+    const active = Object.entries(blocks).filter(([, e]) => e.endTime > now);
+    const expired = Object.keys(blocks).filter((d) => blocks[d].endTime <= now);
+
+    const keep = new Set(active.flatMap(([, e]) => e.ruleIds));
+    const have = new Set(current.map((r) => r.id));
+    const removeRuleIds = current.map((r) => r.id).filter((id) => !keep.has(id));
+    const addRules = active.flatMap(([d, e]) => rulesFor(api, d, e.ruleIds)).filter((r) => !have.has(r.id));
+    if (removeRuleIds.length || addRules.length) {
+      try {
+        await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
+      } catch {
+        // The other worker added the same missing rule first; just drop the strays.
+        await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+      }
+    }
+
+    if (expired.length) {
+      for (const d of expired) await api.alarms.clear(alarmName(d));
+      const fresh = (await readState(api)).blocks; // only drop entries that are still expired
+      for (const d of expired) if (fresh[d] && fresh[d].endTime <= now) delete fresh[d];
+      await api.storage.local.set({ blocks: fresh });
+    }
+    for (const [domain, entry] of active) {
       await api.alarms.create(alarmName(domain), { when: entry.endTime });
     }
   });
