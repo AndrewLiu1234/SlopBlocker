@@ -1,7 +1,8 @@
 // Block bookkeeping. `api` is chrome-shaped: the real `chrome` in the extension, a fake in tests.
 //
 // storage.local:
-//   blocks:     { [domain]: { endTime, ruleIds: [redirectId, blockId] } }
+//   blocks:     { [key]: { endTime, ruleIds: [redirectId, blockId] } }  key = site or 'youtube.com/shorts' (target.js);
+//               a Shorts block uses only redirectId
 //   nextRuleId: integer, starts at 1
 
 import { parseKey } from './target.js';
@@ -48,7 +49,7 @@ function rulesFor(api, key, [redirectId, blockId]) {
   return [
     {
       id: redirectId,
-      priority: 1,
+      priority: 2, // beats a Shorts redirect (priority 1) so a full-site block is the one shown
       action: { type: 'redirect', redirect: { regexSubstitution: lockedPage } },
       condition: { regexFilter: '^.*$', requestDomains: [domain], resourceTypes: ['main_frame'] },
     },
