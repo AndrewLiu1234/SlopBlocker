@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Lock in blocker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Hard-block websites for a chosen amount of time so you actually lock the freak in and do yo work.",
   "minimum_chrome_version": "116",
+  "incognito": "split",
   "action": {
     "default_popup": "popup.html",
     "default_title": "Lock in blocker",
