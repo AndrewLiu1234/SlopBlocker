@@ -1,25 +1,22 @@
 // Decides whether an already-open tab is on a blocked site.
 import { isBlockableUrl } from './domain.js';
+import { keyLabel, keyMatchesUrl, parseKey } from './target.js';
 
 /** Incognito tabs: nothing about them is ever written to disk. */
 export const isPrivateTab = (tab) => tab?.incognito === true;
 
-/** Returns the blocked domain that `url` falls under (itself or a subdomain), or null. */
+/** Returns the active block key that `url` falls under, or null. Whole-site blocks win over Shorts-style ones. */
 export function findBlockedDomain(url, blocks, now) {
   if (!blocks || !isBlockableUrl(url)) return null;
-  const host = new URL(url).hostname.toLowerCase().replace(/\.+$/, '');
-  for (const [domain, entry] of Object.entries(blocks)) {
-    if (entry.endTime <= now) continue;
-    if (host === domain || host.endsWith('.' + domain)) return domain;
+  const keys = Object.keys(blocks).sort((a, b) => !!parseKey(a).path - !!parseKey(b).path);
+  for (const key of keys) {
+    if (blocks[key].endTime > now && keyMatchesUrl(key, url)) return key;
   }
   return null;
 }
 
-const onSite = (url, domain) => {
-  if (!isBlockableUrl(url)) return false;
-  const host = new URL(url).hostname.toLowerCase();
-  return host === domain || host.endsWith('.' + domain);
-};
+// Same site as the block key (any page on it, Shorts or not).
+const onSite = (url, key) => keyMatchesUrl(parseKey(key).domain, url);
 
 /** BLOCKED page address. The exact original URL rides raw after '#' so it survives untouched. */
 export function lockedPageUrl(base, domain, originalUrl, title) {
@@ -37,7 +34,7 @@ export function parseLockedPage(href) {
 
 /** Where to go when the block ends: the exact page you were on, if it's a real page on that site. */
 export function returnUrlFor(originalUrl, domain) {
-  return onSite(originalUrl, domain) ? originalUrl : `https://${domain}/`;
+  return onSite(originalUrl, domain) ? originalUrl : `https://${parseKey(domain).domain}/`;
 }
 
 /**
@@ -46,11 +43,11 @@ export function returnUrlFor(originalUrl, domain) {
  * Icon: Chrome's cached icon for that page if visited, else for the site's home page.
  */
 export function identityFor(originalUrl, domain, title, { urlTitles = {}, sites = {} } = {}) {
-  const site = sites[domain];
+  const site = sites[parseKey(domain).domain];
   const known = onSite(originalUrl, domain) ? urlTitles[originalUrl] : undefined;
   return {
-    title: title || known || site?.title || domain,
-    iconPageUrl: known ? originalUrl : site?.url || (onSite(originalUrl, domain) ? originalUrl : `https://${domain}/`),
+    title: title || known || site?.title || keyLabel(domain),
+    iconPageUrl: known ? originalUrl : site?.url || (onSite(originalUrl, domain) ? originalUrl : `https://${parseKey(domain).domain}/`),
   };
 }
 

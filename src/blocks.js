@@ -4,6 +4,8 @@
 //   blocks:     { [domain]: { endTime, ruleIds: [redirectId, blockId] } }
 //   nextRuleId: integer, starts at 1
 
+import { parseKey } from './target.js';
+
 const SUBRESOURCE_TYPES = [
   'sub_frame', 'xmlhttprequest', 'script', 'stylesheet', 'image', 'media',
   'font', 'websocket', 'object', 'ping', 'other',
@@ -27,9 +29,22 @@ async function readState(api) {
   return { blocks, nextRuleId };
 }
 
-function rulesFor(api, domain, [redirectId, blockId]) {
+// `key` is a site ("youtube.com") or a path block ("youtube.com/shorts", see target.js).
+function rulesFor(api, key, [redirectId, blockId]) {
   // '\\0' is the whole original URL; it goes after '#' so the BLOCKED page can return to it exactly.
-  const lockedPage = api.runtime.getURL('locked.html') + '?d=' + encodeURIComponent(domain) + '#\\0';
+  const lockedPage = api.runtime.getURL('locked.html') + '?d=' + encodeURIComponent(key) + '#\\0';
+  const { domain, path } = parseKey(key);
+  if (path) {
+    // Path blocks only stop those pages from opening; the rest of the site (and its data) keeps working.
+    const host = domain.replace(/\./g, '\\.');
+    const p = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return [{
+      id: redirectId,
+      priority: 1,
+      action: { type: 'redirect', redirect: { regexSubstitution: lockedPage } },
+      condition: { regexFilter: `^https?://([^/]*\\.)?${host}${p}([/?#].*)?$`, requestDomains: [domain], resourceTypes: ['main_frame'] },
+    }];
+  }
   return [
     {
       id: redirectId,
