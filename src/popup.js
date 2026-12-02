@@ -63,7 +63,7 @@ async function setUp(tab, domain, mode) {
     const durationMs = readDuration();
     if (durationMs === 0) return;
     $('block').disabled = true;
-    const tabInfo = { id: tab.id, title: tab.title, url: tab.url };
+    const tabInfo = { id: tab.id, title: tab.title, url: tab.url, incognito: tab.incognito };
     const res = await chrome.runtime.sendMessage({ type: mode, domain, durationMs, tab: mode === 'block' ? tabInfo : undefined });
     if (res?.ok) {
       if (mode === 'block') await chrome.tabs.reload(tab.id);

@@ -1,7 +1,7 @@
 // Service worker: the only place block state changes.
 import { startBlock, addTime, syncBlocks, handleAlarm } from './blocks.js';
 import { getBaseDomain, isBlockableUrl } from './domain.js';
-import { findBlockedDomain, planReopen, lockedPageUrl, rememberTitle } from './tabcheck.js';
+import { findBlockedDomain, planReopen, lockedPageUrl, rememberTitle, isPrivateTab } from './tabcheck.js';
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   (async () => {
@@ -40,7 +40,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
 // urlTitles: { url: title } for recent pages. sites: { domain: { title, url } } from each site's home page.
 let cacheQueue = Promise.resolve();
 function rememberTab(tab) {
-  if (tab?.id == null || tab.id < 0 || !isBlockableUrl(tab.url) || !tab.title) return Promise.resolve();
+  if (isPrivateTab(tab) || tab?.id == null || tab.id < 0 || !isBlockableUrl(tab.url) || !tab.title) return Promise.resolve();
   const run = cacheQueue.then(async () => {
     const { urlTitles = {}, sites = {} } = await chrome.storage.local.get(['urlTitles', 'sites']);
     const nextTitles = rememberTitle(urlTitles, tab.url, tab.title);
@@ -104,12 +104,18 @@ async function liveTabIds() {
   return new Set((await chrome.tabs.query({})).map((t) => t.id));
 }
 
+// In split mode the incognito copy of this worker sees only incognito tabs and never records locked tabs,
+// so reopening/forgetting is left to the normal copy (otherwise it would treat normal tabs as gone).
+const inIncognito = () => chrome.extension?.inIncognitoContext === true;
+
 async function forgetMissingLockedTabs() {
+  if (inIncognito()) return;
   const plan = planReopen(await lockedEntries(), await liveTabIds());
   await chrome.storage.local.remove(plan.map((e) => 'locked:' + e.oldId));
 }
 
 async function reopenLockedTabs() {
+  if (inIncognito()) return;
   const plan = planReopen(await lockedEntries(), await liveTabIds());
   const windows = new Set((await chrome.windows.getAll()).map((w) => w.id));
   for (const e of plan) {

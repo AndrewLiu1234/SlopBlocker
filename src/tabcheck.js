@@ -1,6 +1,9 @@
 // Decides whether an already-open tab is on a blocked site.
 import { isBlockableUrl } from './domain.js';
 
+/** Incognito tabs: nothing about them is ever written to disk. */
+export const isPrivateTab = (tab) => tab?.incognito === true;
+
 /** Returns the blocked domain that `url` falls under (itself or a subdomain), or null. */
 export function findBlockedDomain(url, blocks, now) {
   if (!blocks || !isBlockableUrl(url)) return null;

@@ -1,7 +1,7 @@
 // The page every blocked visit lands on. No buttons, nothing to click.
 import { getBlock } from './blocks.js';
 import { formatRemaining } from './duration.js';
-import { identityFor, parseLockedPage, returnUrlFor } from './tabcheck.js';
+import { identityFor, isPrivateTab, parseLockedPage, returnUrlFor } from './tabcheck.js';
 
 // The exact page you were on rides along after '#'; that's where we go back to when the block ends.
 const { domain, title: passedTitle, originalUrl } = parseLockedPage(location.href);
@@ -20,7 +20,7 @@ async function wearIdentity() {
   icon.href = chrome.runtime.getURL('/_favicon/') + '?pageUrl=' + encodeURIComponent(iconPageUrl) + '&size=32';
   document.head.append(icon);
   const tab = await chrome.tabs.getCurrent();
-  if (tab) {
+  if (tab && !isPrivateTab(tab)) { // never record incognito tabs
     await chrome.storage.local.set({
       ['locked:' + tab.id]: { domain, windowId: tab.windowId, index: tab.index, title, originalUrl },
     });
